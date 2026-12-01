@@ -1,0 +1,45 @@
+name: BookMyShow Ticket Monitor
+
+on:
+  schedule:
+    # Runs every 10 minutes (polite frequency; stays within free tier)
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      movie_query:
+        description: "Movie name to check (e.g., 'Dune Part Three' to test)"
+        required: false
+        default: "Avengers Doomsday"
+      format_query:
+        description: "Screen format to match"
+        required: false
+        default: "HDR by Barco"
+
+jobs:
+  check-tickets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          playwright install chromium
+          playwright install-deps chromium
+
+      - name: Check BookMyShow showtimes
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          BMS_URL: "https://in.bookmyshow.com/cinemas/HYD/prasads-multiplex-hyderabad/buytickets/PRHN/20261217"
+          MOVIE_QUERY: ${{ github.event.inputs.movie_query || 'Avengers Doomsday' }}
+          FORMAT_QUERY: ${{ github.event.inputs.format_query || 'HDR by Barco' }}
+        run: python check_tickets.py --force-alert
